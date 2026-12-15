@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACE HOSTING</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d18;color:#eaf1ff;font:15px Arial,sans-serif}
+header{padding:24px 5%;background:#101a2c;border-bottom:1px solid #263956;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;letter-spacing:2px;color:#62d8ff}main{max-width:1050px;margin:28px auto;padding:0 16px}
+.panel{background:#101a2c;border:1px solid #263956;border-radius:14px;padding:20px;margin-bottom:18px}
+input,button{padding:12px;border-radius:8px;border:1px solid #314766;background:#0a1323;color:#fff}
+input{width:100%;margin:7px 0 14px}button{cursor:pointer;background:#126b9a;border:0;font-weight:bold;margin:4px}
+button.danger{background:#9b3c55}button.gray{background:#34445d}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.project{padding:15px;border:1px solid #2b405e;border-radius:10px;background:#0b1424}.muted{color:#9eb1cc;font-size:13px}
+#logs{white-space:pre-wrap;background:#050a12;padding:14px;border-radius:9px;min-height:100px;max-height:330px;overflow:auto;color:#a9f2ce}
+.hidden{display:none}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+</style></head>
+<body>
+<header><h1>ACE HOSTING</h1><span class="muted">PYTHON • ZIP • PROJECT MANAGER</span></header>
+<main>
+<section class="panel" id="login">
+<h2>Admin access</h2><label>Admin token</label><input id="token" type="password" placeholder="Enter ACE_ADMIN_TOKEN">
+<button onclick="connect()">Connect</button><p class="muted">Your token is saved only in this browser.</p>
+</section>
+<div id="app" class="hidden">
+<section class="panel"><h2>Upload project</h2>
+<div class="grid"><div><label>Project name</label><input id="pname" placeholder="my-bot"></div><div><label>Python entry file</label><input id="entry" value="main.py" placeholder="main.py"></div></div>
+<label>Python (.py) or ZIP (.zip)</label><input id="file" type="file" accept=".py,.zip">
+<button onclick="upload()">Upload project</button><button class="gray" onclick="refresh()">Refresh projects</button><p class="muted" id="msg"></p>
+</section>
+<section class="panel"><h2>Your projects</h2><div id="projects" class="grid"></div></section>
+<section class="panel"><h2>Project logs</h2><div class="row"><input id="logname" placeholder="Project name"><button onclick="loadLogs()">Load logs</button></div><pre id="logs">Select a project to view logs.</pre></section>
+</div></main>
+<script>
+let token=localStorage.getItem("ace_token")||"";
+document.getElementById("token").value=token;
+function headers(){return {"Authorization":"Bearer "+token}}
+async function api(url,opts={}){opts.headers={...(opts.headers||{}),...headers()};let r=await fetch(url,opts);let d=await r.json().catch(()=>({detail:"Request failed"}));if(!r.ok)throw Error(d.detail||"Request failed");return d}
+function connect(){token=document.getElementById("token").value.trim();localStorage.setItem("ace_token",token);document.getElementById("app").classList.remove("hidden");refresh().catch(e=>{alert(e.message);document.getElementById("app").classList.add("hidden")})}
+async function upload(){try{let f=document.getElementById("file").files[0],n=document.getElementById("pname").value.trim();if(!f||!n)throw Error("Enter a project name and choose a file.");let fd=new FormData();fd.append("name",n);fd.append("file",f);let d=await api("/api/upload",{method:"POST",body:fd});document.getElementById("msg").textContent=d.message;refresh()}catch(e){alert(e.message)}}
+async function refresh(){let d=await api("/api/projects");let box=document.getElementById("projects");box.innerHTML="";d.projects.forEach(p=>{let el=document.createElement("div");el.className="project";let title=document.createElement("b");title.textContent=p.name;let info=document.createElement("p");info.className="muted";info.textContent=p.status+" • "+p.files+" files";el.append(title,info);let start=document.createElement("button");start.textContent="Start";start.onclick=()=>startProject(p.name);let stop=document.createElement("button");stop.textContent="Stop";stop.className="danger";stop.onclick=()=>action(p.name,"stop");let logs=document.createElement("button");logs.textContent="Logs";logs.className="gray";logs.onclick=()=>{document.getElementById("logname").value=p.name;loadLogs()};let del=document.createElement("button");del.textContent="Delete";del.className="danger";del.onclick=()=>deleteProject(p.name);el.append(start,stop,logs,del);box.append(el)})}
+async function startProject(n){try{let fd=new FormData();fd.append("entry",document.getElementById("entry").value||"main.py");await api("/api/"+encodeURIComponent(n)+"/start",{method:"POST",body:fd});refresh()}catch(e){alert(e.message)}}
+async function action(n,a){try{await api("/api/"+encodeURIComponent(n)+"/"+a,{method:"POST"});refresh()}catch(e){alert(e.message)}}
+async function deleteProject(n){if(!confirm("Delete "+n+"?"))return;try{await api("/api/"+encodeURIComponent(n),{method:"DELETE"});refresh()}catch(e){alert(e.message)}}
+async function loadLogs(){try{let n=document.getElementById("logname").value.trim();let d=await api("/api/"+encodeURIComponent(n)+"/logs");document.getElementById("logs").textContent=d.logs||"(No logs yet)"}catch(e){alert(e.message)}}
+if(token)connect();
+</script></body></html>

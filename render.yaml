@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: ace-hosting
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: ACE_ADMIN_TOKEN
+        sync: false
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: ace-hosting-data
+      mountPath: /var/data
+      sizeGB: 1
